@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="parchment" data-contrast="normal" data-text-size="normal" data-menu-side="right" data-reduced-motion="false">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta
+      name="description"
+      content="Musical Canvas — an accessible mobile-friendly Web Audio and p5.js musical drawing studio. Finger-draw in color to play scale-locked music with blooming flowers, leaves, fireworks, and traceable guides."
+    />
+    <meta name="theme-color" content="#F7F3EA" id="theme-color-meta" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <title>Musical Canvas — Draw Music in Color</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23246A63'/%3E%3Ccircle cx='23' cy='25' r='8' fill='%23F5B041'/%3E%3Cpath d='M39 17v22.2a7.8 7.8 0 1 1-4-6.8V21l12-3v6l-8 2z' fill='%23F7F3EA'/%3E%3C/svg%3E"
+    />
+    <link rel="manifest" href="./manifest.json" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#menu-toggle">Skip to controls</a>
+
+    <!-- Fullscreen Interactive Drawing Canvas -->
+    <main class="stage" id="stage" aria-label="Musical drawing canvas">
+      <div
+        id="canvas-container"
+        class="canvas-container"
+        tabindex="0"
+        role="application"
+        aria-label="Musical drawing canvas. Touch and drag to draw and play music in the active scale, or use arrow keys and Spacebar to play with keyboard."
+      ></div>
+    </main>
+
+    <!-- First-touch welcome & mobile Web Audio unlock overlay -->
+    <div
+      id="welcome-overlay"
+      class="welcome-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="welcome-title"
+      aria-describedby="welcome-desc"
+    >
+      <div class="welcome-card">
+        <div class="welcome-emblem" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="44" height="44" fill="none">
+            <circle cx="24" cy="36" r="14" fill="currentColor" opacity="0.22" />
+            <circle cx="38" cy="26" r="10" fill="currentColor" opacity="0.38" />
+            <path
+              d="M36 16v24.2a7.8 7.8 0 1 1-4-6.8V20l14-4v8l-10 2.8z"
+              fill="currentColor"
+            />
+          </svg>
+        </div>
+        <h1 id="welcome-title" class="welcome-title">Musical Canvas</h1>
+        <p id="welcome-desc" class="welcome-desc">
+          Draw with your finger to paint in color and play music. Move slowly for
+          gentle notes, or glide faster to speed up the melody — always in tune.
+        </p>
+        <div class="welcome-actions">
+          <button id="start-playing-btn" class="btn btn-primary btn-lg" type="button">
+            Tap to Start Playing
+          </button>
+          <button id="start-open-menu-btn" class="btn btn-secondary" type="button">
+            Open Menu &amp; Presets
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Single unmistakable 56x56 Show/Hide Menu Toggle -->
+    <button
+      id="menu-toggle"
+      class="menu-toggle"
+      type="button"
+      aria-expanded="false"
+      aria-controls="control-drawer"
+      aria-label="Open menu"
+    >
+      <span class="menu-toggle-ring" aria-hidden="true">
+        <svg viewBox="0 0 60 60" width="60" height="60">
+          <circle class="hold-ring-track" cx="30" cy="30" r="27" />
+          <circle class="hold-ring-progress" cx="30" cy="30" r="27" />
+        </svg>
+      </span>
+      <span class="menu-toggle-icon" id="menu-toggle-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <line x1="4" y1="7" x2="20" y2="7" />
+          <line x1="4" y1="12" x2="20" y2="12" />
+          <line x1="4" y1="17" x2="20" y2="17" />
+        </svg>
+      </span>
+      <span class="menu-toggle-label" id="menu-toggle-label">Menu</span>
+    </button>
+
+    <!-- Hideable Accessible Control Drawer -->
+    <aside
+      id="control-drawer"
+      class="control-drawer"
+      aria-label="Musical Canvas settings and presets"
+      aria-hidden="true"
+      hidden
+    >
+      <header class="drawer-header">
+        <div class="drawer-title-group">
+          <h2 class="drawer-title">Controls</h2>
+          <div class="status-meta">
+            <span id="header-scale-pill" class="meta-badge">C Major Pentatonic</span>
+            <span id="header-tempo-pill" class="meta-badge meta-tempo" aria-live="off">Ready</span>
+          </div>
+        </div>
+        <button
+          id="hide-menu-btn"
+          class="btn btn-hide"
+          type="button"
+          aria-label="Hide menu"
+        >
+          <span aria-hidden="true">✕</span>
+          <span>Hide</span>
+        </button>
+      </header>
+
+      <!-- 5 Clear Accessible Tabs -->
+      <div class="drawer-tabs" role="tablist" aria-label="Menu sections">
+        <button
+          id="tab-sound"
+          class="tab-btn"
+          role="tab"
+          type="button"
+          aria-selected="true"
+          aria-controls="panel-sound"
+          data-tab="sound"
+        >
+          Sound
+        </button>
+        <button
+          id="tab-scale"
+          class="tab-btn"
+          role="tab"
+          type="button"
+          aria-selected="false"
+          aria-controls="panel-scale"
+          data-tab="scale"
+        >
+          Scale
+        </button>
+        <button
+          id="tab-objects"
+          class="tab-btn"
+          role="tab"
+          type="button"
+          aria-selected="false"
+          aria-controls="panel-objects"
+          data-tab="objects"
+        >
+          Objects
+        </button>
+        <button
+          id="tab-presets"
+          class="tab-btn"
+          role="tab"
+          type="button"
+          aria-selected="false"
+          aria-controls="panel-presets"
+          data-tab="presets"
+        >
+          Presets
+        </button>
+        <button
+          id="tab-access"
+          class="tab-btn"
+          role="tab"
+          type="button"
+          aria-selected="false"
+          aria-controls="panel-access"
+          data-tab="access"
+        >
+          Access
+        </button>
+      </div>
+
+      <div class="drawer-body">
+        <!-- TAB 1: SOUND & COLOR INSTRUMENTS -->
+        <section
+          id="panel-sound"
+          class="tab-panel"
+          role="tabpanel"
+          aria-labelledby="tab-sound"
+        >
+          <div class="panel-group">
+            <div class="group-header">
+              <h3 class="group-title">Color &amp; Sound</h3>
+              <button id="quick-mute-btn" class="btn btn-chip" type="button" aria-pressed="false">
+                Mute
+              </button>
+            </div>
+            <div id="instrument-grid" class="instrument-grid" role="radiogroup" aria-label="Choose color and instrument"></div>
+          </div>
+
+          <div class="panel-group">
+            <h3 class="group-title">Canvas Look</h3>
+            <div class="segmented" role="radiogroup" aria-label="Canvas visual theme">
+              <button
+                id="theme-parchment-btn"
+                class="seg-btn"
+                type="button"
+                role="radio"
+                aria-checked="true"
+                data-theme-choice="parchment"
+              >
+                Warm Parchment
+              </button>
+              <button
+                id="theme-twilight-btn"
+                class="seg-btn"
+                type="button"
+                role="radio"
+                aria-checked="false"
+                data-theme-choice="twilight"
+              >
+                Deep Twilight
+              </button>
+            </div>
+          </div>
+
+          <div class="panel-group">
+            <h3 class="group-title">Expression &amp; Mix</h3>
+
+            <label class="slider-row" for="volume-slider">
+              <span class="slider-meta">
+                <span>Volume</span>
+                <strong id="volume-value">78%</strong>
+              </span>
+              <input id="volume-slider" type="range" min="0" max="100" value="78" />
+            </label>
+
+            <label class="slider-row" for="reverb-slider">
+              <span class="slider-meta">
+                <span>Space / Reverb</span>
+                <strong id="reverb-value">34%</strong>
+              </span>
+              <input id="reverb-slider" type="range" min="0" max="85" value="34" />
+            </label>
+
+            <label class="slider-row" for="speed-slider">
+              <span class="slider-meta">
+                <span>Drawing Speed Response</span>
+                <strong id="speed-value">1.0×</strong>
+              </span>
+              <input id="speed-slider" type="range" min="50" max="180" value="100" />
+            </label>
+          </div>
+        </section>
+
+        <!-- TAB 2: MUSICAL SCALE -->
+        <section
+          id="panel-scale"
+          class="tab-panel"
+          role="tabpanel"
+          aria-labelledby="tab-scale"
+          hidden
+        >
+          <div class="scale-banner" id="scale-banner">
+            <strong id="scale-banner-title">C Major Pentatonic</strong>
+            <span id="scale-banner-mood">Warm &amp; open — every stroke and object stays in key.</span>
+          </div>
+
+          <div class="panel-group">
+            <h3 class="group-title">Root Note</h3>
+            <div id="root-note-grid" class="root-note-grid" role="radiogroup" aria-label="Choose root note"></div>
+          </div>
+
+          <div class="panel-group">
+            <label class="field-label" for="scale-select">Scale Type</label>
+            <select id="scale-select" class="select-control"></select>
+          </div>
+
+          <div class="panel-group">
+            <h3 class="group-title">Pitch Range</h3>
+            <div class="range-controls">
+              <div class="segmented" role="radiogroup" aria-label="Pitch register">
+                <button class="seg-btn" type="button" role="radio" data-base-octave="2" aria-checked="false">Low</button>
+                <button class="seg-btn" type="button" role="radio" data-base-octave="3" aria-checked="true">Mid</button>
+                <button class="seg-btn" type="button" role="radio" data-base-octave="4" aria-checked="false">High</button>
+              </div>
+              <div class="segmented" role="radiogroup" aria-label="Octave span">
+                <button class="seg-btn" type="button" role="radio" data-octaves="1" aria-checked="false">1 Oct</button>
+                <button class="seg-btn" type="button" role="radio" data-octaves="2" aria-checked="true">2 Oct</button>
+                <button class="seg-btn" type="button" role="radio" data-octaves="3" aria-checked="false">3 Oct</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-group">
+            <h3 class="group-title">Tap to Hear Scale</h3>
+            <div id="scale-preview-keys" class="scale-preview-keys" aria-label="Preview notes in active scale"></div>
+          </div>
+        </section>
+
+        <!-- TAB 3: BLOOMING & TRACED OBJECTS -->
+        <section
+          id="panel-objects"
+          class="tab-panel"
+          role="tabpanel"
+          aria-labelledby="tab-objects"
+          hidden
+        >
+          <div class="panel-group">
+            <h3 class="group-title">Blooming Objects While Drawing</h3>
+            <p class="helper-text">Turn on any combination of objects to bloom along your strokes.</p>
+            <div id="object-toggle-grid" class="object-toggle-grid"></div>
+          </div>
+
+          <div class="panel-group">
+            <label class="slider-row" for="object-size-slider">
+              <span class="slider-meta">
+                <span>Object &amp; Brush Size</span>
+                <strong id="object-size-value">100%</strong>
+              </span>
+              <input id="object-size-slider" type="range" min="60" max="160" value="100" />
+            </label>
+
+            <label class="slider-row" for="object-density-slider">
+              <span class="slider-meta">
+                <span>Object Frequency</span>
+                <strong id="object-density-value">75%</strong>
+              </span>
+              <input id="object-density-slider" type="range" min="20" max="100" value="75" />
+            </label>
+          </div>
+
+          <div class="panel-group">
+            <label class="field-label" for="guide-select">Traceable Shape Guide</label>
+            <select id="guide-select" class="select-control"></select>
+            <p id="guide-desc" class="helper-text">Open canvas with no trace guide</p>
+            <div class="action-row">
+              <button id="play-guide-btn" class="btn btn-primary" type="button" disabled>
+                Play Guide
+              </button>
+              <button id="reset-guide-btn" class="btn btn-secondary" type="button" disabled>
+                Reset Trace
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 4: PRESETS -->
+        <section
+          id="panel-presets"
+          class="tab-panel"
+          role="tabpanel"
+          aria-labelledby="tab-presets"
+          hidden
+        >
+          <form id="save-preset-form" class="panel-group preset-form">
+            <h3 class="group-title">Create New Preset</h3>
+            <p class="helper-text">
+              Saves your current theme, scale, color sound, flowers/leaves/fireworks, and trace guide.
+            </p>
+            <label class="sr-only" for="preset-name-input">Preset name</label>
+            <div class="input-row">
+              <input
+                id="preset-name-input"
+                class="text-input"
+                type="text"
+                maxlength="48"
+                placeholder="e.g. Peaceful Garden"
+                autocomplete="off"
+                required
+              />
+              <button id="save-preset-btn" class="btn btn-primary" type="submit">
+                Save
+              </button>
+            </div>
+          </form>
+
+          <div class="panel-group">
+            <h3 class="group-title">Presets</h3>
+            <div id="preset-list" class="preset-list"></div>
+          </div>
+
+          <div class="panel-group">
+            <h3 class="group-title">Backup &amp; Share</h3>
+            <div class="action-row">
+              <button id="export-presets-btn" class="btn btn-secondary" type="button">
+                Export JSON
+              </button>
+              <label class="btn btn-secondary file-btn" for="import-presets-input">
+                Import JSON
+                <input id="import-presets-input" type="file" accept="application/json,.json" hidden />
+              </label>
+            </div>
+            <p id="preset-feedback" class="helper-text feedback-text" aria-live="polite"></p>
+          </div>
+        </section>
+
+        <!-- TAB 5: ACCESSIBILITY & CANVAS ACTIONS -->
+        <section
+          id="panel-access"
+          class="tab-panel"
+          role="tabpanel"
+          aria-labelledby="tab-access"
+          hidden
+        >
+          <div class="panel-group">
+            <h3 class="group-title">Canvas Actions</h3>
+            <div class="action-grid">
+              <button id="undo-btn" class="btn btn-secondary" type="button">Undo</button>
+              <button id="replay-btn" class="btn btn-primary" type="button">Replay Music</button>
+              <button id="clear-btn" class="btn btn-danger" type="button">Clear Canvas</button>
+            </div>
+          </div>
+
+          <div class="panel-group">
+            <h3 class="group-title">Accessibility &amp; Comfort</h3>
+
+            <label class="toggle-row">
+              <span class="toggle-copy">
+                <strong>High Contrast</strong>
+                <span>Stronger borders and crisp text legibility</span>
+              </span>
+              <input id="toggle-high-contrast" type="checkbox" class="switch-input" />
+            </label>
+
+            <label class="toggle-row">
+              <span class="toggle-copy">
+                <strong>Larger Text &amp; Controls</strong>
+                <span>Bigger labels and easier-to-tap buttons</span>
+              </span>
+              <input id="toggle-large-text" type="checkbox" class="switch-input" />
+            </label>
+
+            <label class="toggle-row">
+              <span class="toggle-copy">
+                <strong>Reduced Motion</strong>
+                <span>Calm non-flashing fireworks and softer motion</span>
+              </span>
+              <input id="toggle-reduced-motion" type="checkbox" class="switch-input" />
+            </label>
+
+            <label class="toggle-row">
+              <span class="toggle-copy">
+                <strong>Menu Safety Lock</strong>
+                <span>Hold Menu button (0.8s) to reopen while drawing</span>
+              </span>
+              <input id="toggle-menu-lock" type="checkbox" class="switch-input" />
+            </label>
+
+            <label class="toggle-row">
+              <span class="toggle-copy">
+                <strong>Gentle Sound Limiter</strong>
+                <span>Softer ceiling and warmer tone for sensitive ears</span>
+              </span>
+              <input id="toggle-gentle-audio" type="checkbox" class="switch-input" />
+            </label>
+
+            <label class="toggle-row">
+              <span class="toggle-copy">
+                <strong>Gentle Fading Trails</strong>
+                <span>Strokes slowly fade away instead of staying permanent</span>
+              </span>
+              <input id="toggle-trail-fade" type="checkbox" class="switch-input" />
+            </label>
+          </div>
+
+          <div class="panel-group">
+            <h3 class="group-title">Menu Button Placement</h3>
+            <div class="segmented" role="radiogroup" aria-label="Menu button side">
+              <button id="side-left-btn" class="seg-btn" type="button" role="radio" data-menu-side-choice="left" aria-checked="false">
+                Left Side
+              </button>
+              <button id="side-right-btn" class="seg-btn" type="button" role="radio" data-menu-side-choice="right" aria-checked="true">
+                Right Side
+              </button>
+            </div>
+          </div>
+
+          <div class="panel-group">
+            <h3 class="group-title">Keyboard &amp; Switch Shortcuts</h3>
+            <ul class="shortcut-list">
+              <li><kbd>M</kbd> Show or hide menu</li>
+              <li><kbd>Esc</kbd> Hide menu</li>
+              <li><kbd>Arrow Keys</kbd> Move canvas cursor</li>
+              <li><kbd>Space</kbd> / <kbd>Enter</kbd> Play note at cursor</li>
+              <li><kbd>Shift</kbd> + <kbd>Arrows</kbd> Draw melodic trail</li>
+              <li><kbd>1</kbd>–<kbd>8</kbd> Switch color &amp; sound</li>
+              <li><kbd>U</kbd> Undo last stroke</li>
+            </ul>
+          </div>
+        </section>
+      </div>
+    </aside>
+
+    <!-- Screen reader live status region -->
+    <div id="sr-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+    <!-- Locally vendored p5.js (works offline) -->
+    <script src="./vendor/p5.min.js"></script>
+    <script type="module" src="./js/main.js"></script>
+  </body>
+</html>
