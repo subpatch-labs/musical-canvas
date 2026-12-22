@@ -62,10 +62,12 @@ export class UIController {
       menuToggleLabel: byId('menu-toggle-label'),
       drawer: byId('control-drawer'),
       hideMenuBtn: byId('hide-menu-btn'),
+      headerAutoPill: byId('header-auto-pill'),
       headerScalePill: byId('header-scale-pill'),
       headerTempoPill: byId('header-tempo-pill'),
       tabs: Array.from(document.querySelectorAll('.tab-btn')),
       panels: Array.from(document.querySelectorAll('.tab-panel')),
+      toggleAutoMode: byId('toggle-auto-mode'),
       instrumentGrid: byId('instrument-grid'),
       quickMuteBtn: byId('quick-mute-btn'),
       themeBtns: Array.from(document.querySelectorAll('[data-theme-choice]')),
@@ -82,6 +84,7 @@ export class UIController {
       baseOctaveBtns: Array.from(document.querySelectorAll('[data-base-octave]')),
       octavesBtns: Array.from(document.querySelectorAll('[data-octaves]')),
       scalePreviewKeys: byId('scale-preview-keys'),
+      objectsAutoHint: byId('objects-auto-hint'),
       objectToggleGrid: byId('object-toggle-grid'),
       objectSizeSlider: byId('object-size-slider'),
       objectSizeValue: byId('object-size-value'),
@@ -218,6 +221,10 @@ export class UIController {
     });
 
     // Sound controls
+    this.els.toggleAutoMode.addEventListener('change', (ev) => {
+      this.cb.onToggleAutoMode(ev.target.checked);
+    });
+
     this.els.quickMuteBtn.addEventListener('click', () => {
       const current = this.cb.getState().audio.muted;
       this.cb.onUpdateAudio({ muted: !current });
@@ -540,8 +547,14 @@ export class UIController {
     // Menu toggle button label when Safety Lock is enabled
     this.els.menuToggleLabel.textContent = state.access.menuLock ? 'Hold' : 'Menu';
 
-    // Header scale pill
+    // Header pills & Auto Mode toggle
+    if (this.els.headerAutoPill) {
+      this.els.headerAutoPill.hidden = !state.autoMode;
+    }
     this.els.headerScalePill.textContent = scaleInfo.label;
+    if (this.els.toggleAutoMode) {
+      this.els.toggleAutoMode.checked = Boolean(state.autoMode);
+    }
 
     // 8 Color Instrument cards (re-rendered so swatch colors adapt cleanly to Parchment/Twilight)
     this.els.instrumentGrid.innerHTML = INSTRUMENTS.map((inst) => {
@@ -629,11 +642,29 @@ export class UIController {
       .join('');
 
     // Objects tab
+    if (this.els.objectsAutoHint) {
+      this.els.objectsAutoHint.textContent = state.autoMode
+        ? 'Auto Mode is on — every stroke picks a new design while Brush Ribbon stays on. Tap any object to customize manually.'
+        : 'Turn on any combination of objects to bloom along your strokes.';
+    }
+
     this.els.objectToggleGrid.querySelectorAll('[data-object-id]').forEach((btn) => {
-      const on = Boolean(state.objects[btn.dataset.objectId]);
+      const objId = btn.dataset.objectId;
+      const on =
+        state.autoMode && objId === 'ribbon'
+          ? true
+          : Boolean(state.objects[objId]);
       btn.setAttribute('aria-pressed', String(on));
       const label = btn.querySelector('[data-state-label]');
-      if (label) label.textContent = on ? 'On' : 'Off';
+      if (label) {
+        if (state.autoMode && objId === 'ribbon') {
+          label.textContent = 'Always';
+        } else if (state.autoMode) {
+          label.textContent = 'Auto';
+        } else {
+          label.textContent = on ? 'On' : 'Off';
+        }
+      }
     });
 
     this.els.objectSizeSlider.value = String(Math.round(state.objects.size * 100));
@@ -665,7 +696,11 @@ export class UIController {
         const summary = [
           `${NOTE_NAMES[preset.rootIndex]} ${scale ? scale.name : preset.scaleId}`,
           preset.theme === 'twilight' ? 'Twilight' : 'Parchment',
-          activeObjects.length > 0 ? activeObjects.slice(0, 3).join(', ') : 'Ribbon only',
+          preset.autoMode
+            ? 'Auto strokes + Ribbon'
+            : activeObjects.length > 0
+            ? activeObjects.slice(0, 3).join(', ')
+            : 'Ribbon only',
         ].join(' · ');
 
         const deleteBtn = preset.builtIn

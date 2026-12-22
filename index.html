@@ -109,6 +109,7 @@
         <div class="drawer-title-group">
           <h2 class="drawer-title">Controls</h2>
           <div class="status-meta">
+            <span id="header-auto-pill" class="meta-badge meta-auto">Auto</span>
             <span id="header-scale-pill" class="meta-badge">C Major Pentatonic</span>
             <span id="header-tempo-pill" class="meta-badge meta-tempo" aria-live="off">Ready</span>
           </div>
@@ -192,6 +193,16 @@
           aria-labelledby="tab-sound"
         >
           <div class="panel-group">
+            <label class="auto-mode-card">
+              <span class="toggle-copy">
+                <strong>Auto Mode</strong>
+                <span>New sound, color &amp; design on every stroke (ribbon always on)</span>
+              </span>
+              <input id="toggle-auto-mode" type="checkbox" class="switch-input" checked />
+            </label>
+          </div>
+
+          <div class="panel-group">
             <div class="group-header">
               <h3 class="group-title">Color &amp; Sound</h3>
               <button id="quick-mute-btn" class="btn btn-chip" type="button" aria-pressed="false">
@@ -233,25 +244,25 @@
             <label class="slider-row" for="volume-slider">
               <span class="slider-meta">
                 <span>Volume</span>
-                <strong id="volume-value">78%</strong>
+                <strong id="volume-value">25%</strong>
               </span>
-              <input id="volume-slider" type="range" min="0" max="100" value="78" />
+              <input id="volume-slider" type="range" min="0" max="100" value="25" />
             </label>
 
             <label class="slider-row" for="reverb-slider">
               <span class="slider-meta">
                 <span>Space / Reverb</span>
-                <strong id="reverb-value">34%</strong>
+                <strong id="reverb-value">0%</strong>
               </span>
-              <input id="reverb-slider" type="range" min="0" max="85" value="34" />
+              <input id="reverb-slider" type="range" min="0" max="85" value="0" />
             </label>
 
             <label class="slider-row" for="speed-slider">
               <span class="slider-meta">
                 <span>Drawing Speed Response</span>
-                <strong id="speed-value">1.0×</strong>
+                <strong id="speed-value">1.8×</strong>
               </span>
-              <input id="speed-slider" type="range" min="50" max="180" value="100" />
+              <input id="speed-slider" type="range" min="50" max="180" value="180" />
             </label>
           </div>
         </section>
@@ -311,7 +322,9 @@
         >
           <div class="panel-group">
             <h3 class="group-title">Blooming Objects While Drawing</h3>
-            <p class="helper-text">Turn on any combination of objects to bloom along your strokes.</p>
+            <p id="objects-auto-hint" class="helper-text">
+              Auto Mode is on — every stroke picks a new design while Brush Ribbon stays on. Tap any object to customize manually.
+            </p>
             <div id="object-toggle-grid" class="object-toggle-grid"></div>
           </div>
 
@@ -319,17 +332,17 @@
             <label class="slider-row" for="object-size-slider">
               <span class="slider-meta">
                 <span>Object &amp; Brush Size</span>
-                <strong id="object-size-value">100%</strong>
+                <strong id="object-size-value">160%</strong>
               </span>
-              <input id="object-size-slider" type="range" min="60" max="160" value="100" />
+              <input id="object-size-slider" type="range" min="60" max="160" value="160" />
             </label>
 
             <label class="slider-row" for="object-density-slider">
               <span class="slider-meta">
                 <span>Object Frequency</span>
-                <strong id="object-density-value">75%</strong>
+                <strong id="object-density-value">100%</strong>
               </span>
-              <input id="object-density-slider" type="range" min="20" max="100" value="75" />
+              <input id="object-density-slider" type="range" min="20" max="100" value="100" />
             </label>
           </div>
 

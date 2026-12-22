@@ -17,7 +17,7 @@ import { ScaleEngine } from './scale-engine.js';
 import { MusicalSketch } from './sketch.js';
 import { UIController } from './ui-controller.js';
 
-const PREFS_KEY = 'musical-canvas.prefs.v1';
+const PREFS_KEY = 'musical-canvas.prefs.v2';
 
 function loadSavedPrefs() {
   try {
@@ -49,25 +49,34 @@ function initApp() {
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  const autoDefaultPreset =
+    presetStore.getPreset('builtin-auto') || BUILT_IN_PRESETS[0];
+
   const initialPreset =
     (savedPrefs?.activePresetId && presetStore.getPreset(savedPrefs.activePresetId)) ||
-    presetStore.getPreset(BUILT_IN_PRESETS[0].id) ||
-    BUILT_IN_PRESETS[0];
+    autoDefaultPreset;
 
   const state = {
+    autoMode: Boolean(initialPreset.autoMode),
     theme: initialPreset.theme,
     rootIndex: initialPreset.rootIndex,
     scaleId: initialPreset.scaleId,
     baseOctave: initialPreset.baseOctave,
     octaves: initialPreset.octaves,
     voiceId: initialPreset.voiceId,
-    objects: { ...initialPreset.objects },
+    objects: {
+      ...initialPreset.objects,
+      ribbon: initialPreset.autoMode ? true : Boolean(initialPreset.objects.ribbon),
+    },
     guideId: initialPreset.guideId,
     speedSensitivity: initialPreset.speedSensitivity,
     reverb: initialPreset.reverb,
     trailFade: initialPreset.trailFade,
     audio: {
       ...DEFAULT_AUDIO_PREFS,
+      ...(typeof initialPreset.volume === 'number'
+        ? { volume: initialPreset.volume }
+        : {}),
       ...(savedPrefs?.audio || {}),
     },
     access: {
@@ -97,6 +106,10 @@ function initApp() {
   let sketch = null;
 
   const syncAll = () => {
+    if (state.autoMode) {
+      state.objects.ribbon = true;
+    }
+
     scaleEngine.configure({
       rootIndex: state.rootIndex,
       scaleId: state.scaleId,
@@ -129,17 +142,24 @@ function initApp() {
   };
 
   const applyPreset = (preset, announce = true) => {
+    state.autoMode = Boolean(preset.autoMode);
     state.theme = preset.theme;
     state.rootIndex = preset.rootIndex;
     state.scaleId = preset.scaleId;
     state.baseOctave = preset.baseOctave;
     state.octaves = preset.octaves;
     state.voiceId = preset.voiceId;
-    state.objects = { ...preset.objects };
+    state.objects = {
+      ...preset.objects,
+      ribbon: state.autoMode ? true : Boolean(preset.objects.ribbon),
+    };
     state.guideId = preset.guideId;
     state.speedSensitivity = preset.speedSensitivity;
     state.reverb = preset.reverb;
     state.trailFade = preset.trailFade;
+    if (typeof preset.volume === 'number' && Number.isFinite(preset.volume)) {
+      state.audio.volume = preset.volume;
+    }
     activePresetId = preset.id;
 
     syncAll();
@@ -169,6 +189,20 @@ function initApp() {
         ui.announce(`Completed tracing ${def ? def.name : 'shape guide'}.`);
       }
     },
+    onAutoStrokePick: (pick) => {
+      if (pick?.voiceId && INSTRUMENT_MAP[pick.voiceId]) {
+        state.voiceId = pick.voiceId;
+        if (ui && ui.drawerOpen) {
+          ui.render(
+            state,
+            scaleEngine.getScaleInfo(),
+            scaleEngine.getPreviewNotes(),
+            presetStore.listPresets(),
+            activePresetId
+          );
+        }
+      }
+    },
   });
 
   sketch.setGuide(state.guideId);
@@ -183,13 +217,35 @@ function initApp() {
         audioEngine.playMidiPreview(state.voiceId, preview[0].midi, 0.5);
       }
       ui.announce(
-        `Ready to draw. Active sound is ${
-          INSTRUMENT_MAP[state.voiceId]?.instrumentName || 'Marimba'
-        } in ${scaleEngine.getScaleInfo().label}.`
+        state.autoMode
+          ? `Ready to draw in Auto Mode in ${scaleEngine.getScaleInfo().label}. Every stroke plays a new sound, color, and design.`
+          : `Ready to draw. Active sound is ${
+              INSTRUMENT_MAP[state.voiceId]?.instrumentName || 'Marimba'
+            } in ${scaleEngine.getScaleInfo().label}.`
       );
+    },
+    onToggleAutoMode: (enabled) => {
+      if (enabled) {
+        state.autoMode = true;
+        state.reverb = autoDefaultPreset.reverb;
+        state.audio.volume = autoDefaultPreset.volume;
+        state.speedSensitivity = autoDefaultPreset.speedSensitivity;
+        state.objects = { ...autoDefaultPreset.objects, ribbon: true };
+        activePresetId = autoDefaultPreset.id;
+        syncAll();
+        ui.announce(
+          'Auto Mode enabled. Reverb 0%, volume 25%, speed 1.8x, max size and frequency, with new sound, color, and design on every stroke.'
+        );
+      } else {
+        state.autoMode = false;
+        activePresetId = null;
+        syncAll();
+        ui.announce('Auto Mode turned off. Manual sound and object selection active.');
+      }
     },
     onSelectInstrument: (voiceId) => {
       if (!INSTRUMENT_MAP[voiceId]) return;
+      state.autoMode = false;
       state.voiceId = voiceId;
       activePresetId = null;
       syncAll();
@@ -220,7 +276,25 @@ function initApp() {
       }
     },
     onUpdateObjects: (patch) => {
+      if (state.autoMode) {
+        if (patch.ribbon === false && Object.keys(patch).length === 1) {
+          state.objects.ribbon = true;
+          syncAll();
+          ui.announce('Brush Ribbon always stays on in Auto Mode.');
+          return;
+        }
+        // Toggling specific blooming object designs switches to manual object selection
+        const toggledDesign = Object.keys(patch).some(
+          (k) => k !== 'size' && k !== 'density' && k !== 'ribbon'
+        );
+        if (toggledDesign) {
+          state.autoMode = false;
+        }
+      }
       state.objects = { ...state.objects, ...patch };
+      if (state.autoMode) {
+        state.objects.ribbon = true;
+      }
       activePresetId = null;
       syncAll();
     },
@@ -252,6 +326,7 @@ function initApp() {
     onSavePreset: (name) => {
       const saved = presetStore.savePreset({
         name,
+        autoMode: state.autoMode,
         theme: state.theme,
         rootIndex: state.rootIndex,
         scaleId: state.scaleId,
@@ -262,6 +337,7 @@ function initApp() {
         guideId: state.guideId,
         speedSensitivity: state.speedSensitivity,
         reverb: state.reverb,
+        volume: state.audio.volume,
         trailFade: state.trailFade,
       });
       activePresetId = saved.id;

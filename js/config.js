@@ -201,16 +201,25 @@ export const OBJECT_TYPES = Object.freeze([
   { id: 'ribbon', name: 'Brush Ribbon', hint: 'Smooth expressive ink trail' },
 ]);
 
+export const AUTO_OBJECT_DESIGNS = Object.freeze([
+  'flowers',
+  'leaves',
+  'fireworks',
+  'stars',
+  'ripples',
+  'butterflies',
+]);
+
 export const DEFAULT_OBJECTS = Object.freeze({
   flowers: true,
   leaves: true,
-  fireworks: false,
-  stars: false,
+  fireworks: true,
+  stars: true,
   ripples: true,
-  butterflies: false,
+  butterflies: true,
   ribbon: true,
-  size: 1.0,
-  density: 0.72,
+  size: 1.6,
+  density: 1.0,
 });
 
 export const THEMES = Object.freeze(['parchment', 'twilight']);
@@ -352,10 +361,41 @@ export function generateGuidePoints(guideId) {
 
 export const BUILT_IN_PRESETS = Object.freeze([
   {
+    id: 'builtin-auto',
+    name: 'Auto',
+    description:
+      'Every stroke switches sound, color & design with ribbon always on, 0% reverb, 25% volume, 1.8× speed, max size & frequency',
+    builtIn: true,
+    autoMode: true,
+    theme: 'parchment',
+    rootIndex: 0, // C
+    scaleId: 'major-pentatonic',
+    baseOctave: 3,
+    octaves: 2,
+    voiceId: 'marimba',
+    objects: {
+      flowers: true,
+      leaves: true,
+      fireworks: true,
+      stars: true,
+      ripples: true,
+      butterflies: true,
+      ribbon: true,
+      size: 1.6,
+      density: 1.0,
+    },
+    guideId: 'none',
+    speedSensitivity: 1.8,
+    reverb: 0,
+    volume: 0.25,
+    trailFade: false,
+  },
+  {
     id: 'builtin-morning-garden',
     name: 'Morning Garden',
     description: 'Warm parchment, marimba blooms, flowers & drifting leaves',
     builtIn: true,
+    autoMode: false,
     theme: 'parchment',
     rootIndex: 0, // C
     scaleId: 'major-pentatonic',
@@ -383,6 +423,7 @@ export const BUILT_IN_PRESETS = Object.freeze([
     name: 'Starlight Fireworks',
     description: 'Deep twilight sky, glass bells, radiant fireworks & stars',
     builtIn: true,
+    autoMode: false,
     theme: 'twilight',
     rootIndex: 2, // D
     scaleId: 'minor-pentatonic',
@@ -410,6 +451,7 @@ export const BUILT_IN_PRESETS = Object.freeze([
     name: 'Still Waters',
     description: 'Dreamy F Lydian harp with ripples & gentle butterflies',
     builtIn: true,
+    autoMode: false,
     theme: 'parchment',
     rootIndex: 5, // F
     scaleId: 'lydian',
@@ -437,6 +479,7 @@ export const BUILT_IN_PRESETS = Object.freeze([
     name: 'Lotus Sanctuary',
     description: 'Peaceful Hirajoshi flute with lotus guide & blooming flowers',
     builtIn: true,
+    autoMode: false,
     theme: 'twilight',
     rootIndex: 7, // G
     scaleId: 'hirajoshi',
@@ -471,7 +514,7 @@ export const DEFAULT_ACCESS_PREFS = Object.freeze({
 });
 
 export const DEFAULT_AUDIO_PREFS = Object.freeze({
-  volume: 0.78,
+  volume: 0.25,
   muted: false,
 });
 
