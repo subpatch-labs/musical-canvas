@@ -465,6 +465,29 @@ html[data-text-size="large"] .menu-toggle-label {
   color: var(--accent);
 }
 
+.meta-auto {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.meta-auto[hidden] {
+  display: none;
+}
+
+.auto-mode-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: var(--tap-min);
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border-strong);
+  background: var(--accent-soft);
+  cursor: pointer;
+}
+
 /* Tabs */
 .drawer-tabs {
   display: grid;

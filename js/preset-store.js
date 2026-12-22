@@ -102,18 +102,25 @@ export function sanitizePreset(raw, { builtIn = false } = {}) {
     ),
   };
 
+  const autoMode = Boolean(src.autoMode);
+  const volume =
+    typeof src.volume === 'number' && Number.isFinite(src.volume)
+      ? clamp(src.volume, 0, 1)
+      : null;
+
   return {
     id,
     name,
     description,
     builtIn: Boolean(builtIn),
+    autoMode,
     theme,
     rootIndex,
     scaleId,
     baseOctave,
     octaves,
     voiceId,
-    objects,
+    objects: autoMode ? { ...objects, ribbon: true } : objects,
     guideId,
     speedSensitivity: clamp(
       typeof src.speedSensitivity === 'number' && Number.isFinite(src.speedSensitivity)
@@ -125,10 +132,11 @@ export function sanitizePreset(raw, { builtIn = false } = {}) {
     reverb: clamp(
       typeof src.reverb === 'number' && Number.isFinite(src.reverb)
         ? src.reverb
-        : 0.35,
+        : 0,
       0,
       0.85
     ),
+    volume,
     trailFade: Boolean(src.trailFade),
   };
 }

@@ -39,9 +39,9 @@ export class AudioEngine {
     this.softClipper = null;
     this.noiseBuffer = null;
 
-    this.volume = 0.78;
+    this.volume = 0.25;
     this.muted = false;
-    this.reverbMix = 0.34;
+    this.reverbMix = 0;
     this.gentleAudio = false;
 
     this._activeVoices = [];

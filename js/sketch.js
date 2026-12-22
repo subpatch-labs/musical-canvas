@@ -7,6 +7,7 @@
  * - Accessible keyboard drawing cursor
  */
 
+import { AutoStrokeCycler } from './auto-cycler.js';
 import { getInstrumentColor } from './config.js';
 import { GuideOverlay, hexToRgb, ObjectManager } from './canvas-objects.js';
 import { mapSpeedToMusic } from './motion-engine.js';
@@ -22,6 +23,7 @@ export class MusicalSketch {
     onTempoUpdate,
     onNotePlayed,
     onGuideComplete,
+    onAutoStrokePick,
   }) {
     this.container = container;
     this.audioEngine = audioEngine;
@@ -31,9 +33,11 @@ export class MusicalSketch {
     this.onTempoUpdate = onTempoUpdate;
     this.onNotePlayed = onNotePlayed;
     this.onGuideComplete = onGuideComplete;
+    this.onAutoStrokePick = onAutoStrokePick;
 
     this.objects = new ObjectManager();
     this.guide = new GuideOverlay();
+    this.autoCycler = new AutoStrokeCycler();
 
     this.strokes = [];
     this._activeStrokes = new Map(); // pointerId -> stroke object
@@ -243,13 +247,15 @@ export class MusicalSketch {
       const now = performance.now();
       const state = this.getState();
       const motion = this.motionEngine.startPointer(ev.pointerId, pos.x, pos.y, now);
-      const colorHex = getInstrumentColor(state.voiceId, state.theme);
+      const strokeStyle = this._resolveStrokeStyle(state);
       const strokeId = `s-${++this._strokeSeq}`;
 
       const stroke = {
         id: strokeId,
-        voiceId: state.voiceId,
-        colorHex,
+        voiceId: strokeStyle.voiceId,
+        colorHex: strokeStyle.colorHex,
+        designType: strokeStyle.designType,
+        forceRibbon: strokeStyle.forceRibbon,
         createdAt: now,
         age: 0,
         alpha: 1,
@@ -281,7 +287,9 @@ export class MusicalSketch {
         angle: 0,
         motion,
         state,
-        colorHex,
+        voiceId: stroke.voiceId,
+        colorHex: stroke.colorHex,
+        designType: stroke.designType,
         strokeId,
         forceObject: true,
       });
@@ -345,7 +353,9 @@ export class MusicalSketch {
           angle: motion.angle,
           motion,
           state,
+          voiceId: active.stroke.voiceId,
           colorHex: active.stroke.colorHex,
+          designType: active.stroke.designType,
           strokeId: active.stroke.id,
           forceObject: false,
         });
@@ -362,6 +372,28 @@ export class MusicalSketch {
     canvasEl.addEventListener('pointermove', handleMove, { passive: false });
     canvasEl.addEventListener('pointerup', handleUp);
     canvasEl.addEventListener('pointercancel', handleUp);
+  }
+
+  _resolveStrokeStyle(state) {
+    if (state.autoMode) {
+      const pick = this.autoCycler.nextStroke();
+      if (this.onAutoStrokePick) {
+        this.onAutoStrokePick(pick);
+      }
+      return {
+        voiceId: pick.voiceId,
+        colorHex: getInstrumentColor(pick.voiceId, state.theme),
+        designType: pick.designType,
+        forceRibbon: true,
+      };
+    }
+
+    return {
+      voiceId: state.voiceId,
+      colorHex: getInstrumentColor(state.voiceId, state.theme),
+      designType: null,
+      forceRibbon: false,
+    };
   }
 
   _checkGuideTrace(nx, ny) {
@@ -394,15 +426,18 @@ export class MusicalSketch {
     angle,
     motion,
     state,
+    voiceId = null,
     colorHex,
+    designType = null,
     strokeId,
     forceObject = false,
   }) {
+    const activeVoiceId = voiceId || state.voiceId;
     // Invert Y: bottom of screen (ny=1) -> 0 (low pitch), top of screen (ny=0) -> 1 (high pitch)
     const pitchNorm = clamp(1 - ny, 0, 1);
 
     const playedNote = this.audioEngine.playNote({
-      voiceId: state.voiceId,
+      voiceId: activeVoiceId,
       normalizedY: pitchNorm,
       panX: nx,
       velocity: motion.velocity,
@@ -414,18 +449,21 @@ export class MusicalSketch {
       this.onNotePlayed(playedNote, motion);
     }
 
-    const enabled = this._pickEnabledObjects(state.objects);
-    if (enabled.length === 0) return;
-
-    const shouldSpawn = forceObject || Math.random() <= state.objects.density;
-    if (!shouldSpawn) return;
-
-    // Choose primary object cleanly; if ripples + decorative object are both on, allow ripple subtly too
-    const decorative = enabled.filter((t) => t !== 'ripples');
-    const chosen =
-      decorative.length > 0
-        ? decorative[Math.floor(Math.random() * decorative.length)]
-        : 'ripples';
+    let chosen = designType;
+    if (!chosen) {
+      const enabled = this._pickEnabledObjects(state.objects);
+      if (enabled.length === 0) return;
+      const shouldSpawn = forceObject || Math.random() <= state.objects.density;
+      if (!shouldSpawn) return;
+      const decorative = enabled.filter((t) => t !== 'ripples');
+      chosen =
+        decorative.length > 0
+          ? decorative[Math.floor(Math.random() * decorative.length)]
+          : 'ripples';
+    } else {
+      const shouldSpawn = forceObject || Math.random() <= state.objects.density;
+      if (!shouldSpawn) return;
+    }
 
     this.objects.spawn({
       type: chosen,
@@ -439,7 +477,7 @@ export class MusicalSketch {
       reducedMotion: state.access.reducedMotion,
     });
 
-    if (state.objects.ripples && chosen !== 'ripples' && Math.random() < 0.42) {
+    if (!designType && state.objects.ripples && chosen !== 'ripples' && Math.random() < 0.42) {
       this.objects.spawn({
         type: 'ripples',
         nx,
@@ -460,7 +498,7 @@ export class MusicalSketch {
       (chosen === 'fireworks' || Math.random() < 0.42)
     ) {
       this.audioEngine.playObjectAccent({
-        voiceId: state.voiceId,
+        voiceId: activeVoiceId,
         baseMidi: playedNote.midi,
         panX: nx,
         objectType: chosen,
@@ -470,7 +508,7 @@ export class MusicalSketch {
   }
 
   _drawStrokes(p, dtSec, state) {
-    const showRibbon = state.objects.ribbon;
+    const showRibbonDefault = state.objects.ribbon || state.autoMode;
     const isDark = state.theme === 'twilight';
     const minDim = Math.min(p.width, p.height);
     const baseWeight = clamp(minDim * 0.012, 4.5, 11) * state.objects.size;
@@ -492,7 +530,7 @@ export class MusicalSketch {
         stroke.alpha = 1;
       }
 
-      if (!showRibbon || stroke.points.length === 0) continue;
+      if (!(showRibbonDefault || stroke.forceRibbon) || stroke.points.length === 0) continue;
 
       const rgb = hexToRgb(stroke.colorHex);
       const pts = stroke.points;
@@ -577,7 +615,7 @@ export class MusicalSketch {
     if (this.onFirstInteract) this.onFirstInteract();
 
     const state = this.getState();
-    const colorHex = getInstrumentColor(state.voiceId, state.theme);
+    const strokeStyle = this._resolveStrokeStyle(state);
     const motion = {
       ...mapSpeedToMusic(0.35, state.speedSensitivity),
       speedNorm: 0.35,
@@ -586,8 +624,10 @@ export class MusicalSketch {
     const strokeId = `kb-${++this._strokeSeq}`;
     this.strokes.push({
       id: strokeId,
-      voiceId: state.voiceId,
-      colorHex,
+      voiceId: strokeStyle.voiceId,
+      colorHex: strokeStyle.colorHex,
+      designType: strokeStyle.designType,
+      forceRibbon: strokeStyle.forceRibbon,
       createdAt: performance.now(),
       age: 0,
       alpha: 1,
@@ -610,7 +650,9 @@ export class MusicalSketch {
       angle: 0,
       motion,
       state,
-      colorHex,
+      voiceId: strokeStyle.voiceId,
+      colorHex: strokeStyle.colorHex,
+      designType: strokeStyle.designType,
       strokeId,
       forceObject: true,
     });
@@ -627,38 +669,46 @@ export class MusicalSketch {
     this.audioEngine.unlock();
     if (this.onFirstInteract) this.onFirstInteract();
     this._guideCompletionAnnounced = false;
+    this._guideStrokeStyle = this._resolveStrokeStyle(this.getState());
     return this.guide.startAutoPlay();
   }
 
   _tickGuideAutoPlay(dtSec, state) {
     if (!this.p) return;
-    const colorHex = getInstrumentColor(state.voiceId, state.theme);
+    const style = this._guideStrokeStyle || {
+      voiceId: state.voiceId,
+      colorHex: getInstrumentColor(state.voiceId, state.theme),
+      designType: null,
+    };
     this.guide.updateAutoPlay(
       dtSec,
       this.p.width,
       this.p.height,
       ({ nx, ny, angle, index, isStart }) => {
-      // Trigger musical note every 4th polyline sample so tempo is serene & lyrical
-      if (isStart || index % 4 === 0) {
-        const motion = {
-          ...mapSpeedToMusic(0.38, state.speedSensitivity),
-          speedNorm: 0.38,
-        };
-        this._emitMusicalStep({
-          nx,
-          ny,
-          angle,
-          motion,
-          state,
-          colorHex,
-          strokeId: 'guide-auto',
-          forceObject: true,
-        });
-        if (this.onTempoUpdate) {
-          this.onTempoUpdate(motion);
+        // Trigger musical note every 4th polyline sample so tempo is serene & lyrical
+        if (isStart || index % 4 === 0) {
+          const motion = {
+            ...mapSpeedToMusic(0.38, state.speedSensitivity),
+            speedNorm: 0.38,
+          };
+          this._emitMusicalStep({
+            nx,
+            ny,
+            angle,
+            motion,
+            state,
+            voiceId: style.voiceId,
+            colorHex: style.colorHex,
+            designType: style.designType,
+            strokeId: 'guide-auto',
+            forceObject: true,
+          });
+          if (this.onTempoUpdate) {
+            this.onTempoUpdate(motion);
+          }
         }
       }
-    });
+    );
   }
 
   /**
@@ -680,6 +730,7 @@ export class MusicalSketch {
           ny: pt.ny,
           voiceId: stroke.voiceId,
           colorHex: stroke.colorHex,
+          designType: stroke.designType || null,
           energy: pt.energy || 0.4,
           delaySec: first ? 0.22 : clamp((pt.dtMs || 180) / 1000, 0.08, 0.55),
         });
@@ -713,17 +764,15 @@ export class MusicalSketch {
         ...mapSpeedToMusic(ev.energy, state.speedSensitivity),
         speedNorm: ev.energy,
       };
-      const replayState = {
-        ...state,
-        voiceId: ev.voiceId,
-      };
       this._emitMusicalStep({
         nx: ev.nx,
         ny: ev.ny,
         angle: 0,
         motion,
-        state: replayState,
+        state,
+        voiceId: ev.voiceId,
         colorHex: getInstrumentColor(ev.voiceId, state.theme),
+        designType: ev.designType,
         strokeId: null,
         forceObject: true,
       });
