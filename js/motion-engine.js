@@ -6,7 +6,7 @@
 
 import { clamp } from './scale-engine.js';
 
-export const MIN_INTERVAL_MS = 72;
+export const MIN_INTERVAL_MS = 88;
 export const MAX_INTERVAL_MS = 580;
 
 /**
